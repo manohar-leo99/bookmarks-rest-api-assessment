@@ -4,7 +4,7 @@ from django.db import models
 
 class Bookmark(models.Model):
     """Saved web bookmark belonging to a user."""
-
+    
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

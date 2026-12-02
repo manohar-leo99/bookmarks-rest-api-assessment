@@ -163,8 +163,12 @@ def main():
         print(f'Authentication error: {exc}', file=sys.stderr)
         sys.exit(1)
     except requests.exceptions.HTTPError as exc:
-        status_code = exc.response.status_code if exc.response is not None else 'unknown'
-        detail = format_error(exc.response) if exc.response is not None else str(exc)
+        if exc.response is not None:
+            status_code = exc.response.status_code
+            detail = format_error(exc.response)
+        else:
+            status_code = 'unknown'
+            detail = str(exc)
         print(f'HTTP error ({status_code}): {detail}', file=sys.stderr)
         sys.exit(1)
     except requests.exceptions.RequestException as exc:
