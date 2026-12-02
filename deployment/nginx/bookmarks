@@ -1,0 +1,111 @@
+upstream bookmarks_backend {
+    least_conn;
+    server 127.0.0.1:8001 max_fails=3 fail_timeout=30s;
+    server 127.0.0.1:8002 max_fails=3 fail_timeout=30s;
+    keepalive 32;
+}
+
+proxy_cache_path /var/cache/nginx/bookmarks
+    levels=1:2
+    keys_zone=health_cache:10m
+    max_size=10m
+    inactive=1m
+    use_temp_path=off;
+
+limit_req_zone $binary_remote_addr zone=api_limit:10m rate=10r/s;
+limit_req_zone $binary_remote_addr zone=token_limit:10m rate=5r/m;
+
+log_format bookmarks_log
+    '$remote_addr - [$time_local] "$request" $status '
+    'request_time=$request_time '
+    'upstream_addr=$upstream_addr '
+    'upstream_time=$upstream_response_time '
+    'cache=$upstream_cache_status';
+
+server {
+    listen 80;
+    server_name 13.211.143.123;
+
+    server_tokens off;
+    limit_req_status 429;
+    client_max_body_size 1m;
+
+    access_log /var/log/nginx/bookmarks_access.log bookmarks_log;
+    error_log /var/log/nginx/bookmarks_error.log;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "same-origin" always;
+
+    gzip on;
+    gzip_types application/json text/css application/javascript;
+
+    location /static/ {
+        alias /home/ubuntu/projects/bookmarks-rest-api-assessment/staticfiles/;
+        expires 30d;
+        add_header Cache-Control "public";
+    }
+
+    location = /api/health/ {
+        limit_req zone=api_limit burst=20 nodelay;
+
+        proxy_pass http://bookmarks_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_cache health_cache;
+        proxy_cache_methods GET;
+        proxy_cache_valid 200 10s;
+        proxy_cache_key "$scheme$request_method$host$request_uri";
+        add_header X-Cache-Status $upstream_cache_status always;
+    }
+
+    location = /api/auth/token/ {
+        limit_req zone=token_limit burst=3 nodelay;
+
+        proxy_pass http://bookmarks_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location ^~ /api/ {
+        limit_req zone=api_limit burst=20 nodelay;
+
+        proxy_pass http://bookmarks_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_next_upstream error timeout invalid_header http_502 http_503 http_504;
+    }
+
+    location /admin/ {
+        deny all;
+    }
+
+    location ~ /\. {
+        deny all;
+    }
+
+    error_page 502 503 504 = @backend_error;
+
+    location @backend_error {
+        default_type application/json;
+        return 503 '{"error":"Service temporarily unavailable. Please try again later."}';
+    }
+
+    location / {
+        return 404;
+    }
+}

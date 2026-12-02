@@ -1,0 +1,18 @@
+[Unit]
+Description=Gunicorn Instance 2 for Bookmarks API
+After=network.target
+
+[Service]
+User=ubuntu
+Group=www-data
+WorkingDirectory=/home/ubuntu/projects/bookmarks-rest-api-assessment
+EnvironmentFile=/home/ubuntu/projects/bookmarks-rest-api-assessment/.env
+ExecStart=/home/ubuntu/projects/bookmarks-rest-api-assessment/.venv/bin/gunicorn \
+    --workers 2 \
+    --bind 127.0.0.1:8002 \
+    config.wsgi:application
+
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
