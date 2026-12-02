@@ -5,8 +5,9 @@ A Django and Django REST Framework (DRF) REST API for managing personal web book
 ## Live Deployment
 
 - **Public API Base URL**: `http://13.211.143.123`
-- **HTTPS**: Not configured because no custom domain is attached (traffic uses HTTP).
-- **Django Admin (`/admin/`)**: Currently blocked for all IPs at the Nginx layer in production.
+- **HTTPS**: Not configured because there is no custom domain (traffic uses HTTP).
+- **Django Admin (`/admin/`)**: Currently blocked for everyone (`deny all` in Nginx), not restricted to a specific IP.
+- **Deployment Configs**: Stored in `deployment/nginx/bookmarks` and `deployment/systemd/` (`gunicorn1.service`, `gunicorn2.service`).
 
 ## Features
 
@@ -199,4 +200,4 @@ python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
-Latest reported verification result: **23 automated tests passed** (`Ran 23 tests ... OK`) and `System check identified no issues (0 silenced).`.
+Latest reported verification result: **23 automated tests passed** (`Ran 23 tests ... OK`), `System check identified no issues (0 silenced).`, and `client.py` plus User A / User B isolation testing passed.
