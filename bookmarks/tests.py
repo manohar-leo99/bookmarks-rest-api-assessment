@@ -1,3 +1,7 @@
+import importlib
+import os
+from unittest.mock import patch
+
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
@@ -471,3 +475,29 @@ class BookmarkAPITests(APITestCase):
             status.HTTP_200_OK,
         )
         self.assertEqual(self.client.delete(detail_url).status_code, status.HTTP_204_NO_CONTENT)
+
+
+class EnvironmentSettingsTests(TestCase):
+    def test_debug_defaults_to_false_and_allowed_hosts_parses_csv(self):
+        import config.settings as config_settings
+
+        env_overrides = {
+            'SECRET_KEY': 'unit-test-placeholder-key',
+            'ALLOWED_HOSTS': '203.0.113.10, localhost, 127.0.0.1',
+        }
+        try:
+            with patch.dict(os.environ, env_overrides, clear=False):
+                os.environ.pop('DEBUG', None)
+                importlib.reload(config_settings)
+                self.assertFalse(config_settings.DEBUG)
+                self.assertEqual(
+                    config_settings.ALLOWED_HOSTS,
+                    ['203.0.113.10', 'localhost', '127.0.0.1'],
+                )
+                self.assertEqual(config_settings.SECRET_KEY, 'unit-test-placeholder-key')
+
+            with patch.dict(os.environ, {**env_overrides, 'DEBUG': 'True'}, clear=False):
+                importlib.reload(config_settings)
+                self.assertTrue(config_settings.DEBUG)
+        finally:
+            importlib.reload(config_settings)
